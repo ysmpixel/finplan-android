@@ -12,13 +12,17 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
-import java.io.File;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Capacitor bridge exposing GitHub Release update checking, notifications, and APK self-installation.
+ * Capacitor bridge exposing GitHub Release update checking and notifications.
+ * Downloading/installing the APK itself is left to the system browser (see
+ * the web side opening apkUrl/htmlUrl with @capacitor/browser) rather than
+ * done natively — a self-install flow needs REQUEST_INSTALL_PACKAGES, which
+ * Google Play Protect hard-blocks installing on a sideloaded app (no
+ * override available), independent of any other permission.
  */
 @CapacitorPlugin(
     name = "AppUpdater",
@@ -36,8 +40,6 @@ public class AppUpdaterPlugin extends Plugin {
     private static AppUpdaterPlugin activeInstance;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
-    private File lastDownloadedApk;
-    private String lastDownloadedUrl;
 
     public static void markNotificationTapped() {
         AppUpdaterPlugin instance = activeInstance;
@@ -68,9 +70,6 @@ public class AppUpdaterPlugin extends Plugin {
         res.put("versionName", VersionComparator.normalize(ReleaseChecker.getInstalledVersionName(getContext())));
         res.put("versionCode", ReleaseChecker.getInstalledVersionCode(getContext()));
         res.put("notificationsEnabled", UpdateNotifier.areNotificationsEnabled(getContext()));
-        boolean canInstall = Build.VERSION.SDK_INT < Build.VERSION_CODES.O
-            || getContext().getPackageManager().canRequestPackageInstalls();
-        res.put("canInstallPackages", canInstall);
         call.resolve(res);
     }
 
@@ -120,52 +119,6 @@ public class AppUpdaterPlugin extends Plugin {
                 call.resolve(res);
             } catch (Exception e) {
                 call.reject("Failed to check for updates: " + e.getMessage(), e);
-            }
-        });
-    }
-
-    @PluginMethod
-    public void downloadAndInstall(PluginCall call) {
-        String apkUrl = call.getString("apkUrl", "");
-        if (apkUrl == null || apkUrl.isEmpty()) {
-            call.reject("Missing apkUrl");
-            return;
-        }
-
-        executor.execute(() -> {
-            try {
-                // Reuse already-downloaded APK for the same URL if returning from unknown-sources settings.
-                if (lastDownloadedApk == null || !lastDownloadedApk.exists() || !apkUrl.equals(lastDownloadedUrl)) {
-                    lastDownloadedApk = ApkDownloader.downloadApk(
-                        getContext(),
-                        apkUrl,
-                        (percent, downloaded, total) -> {
-                            JSObject progress = new JSObject();
-                            progress.put("percent", percent);
-                            progress.put("downloaded", downloaded);
-                            progress.put("total", total);
-                            notifyListeners("updateDownloadProgress", progress);
-                        }
-                    );
-                    lastDownloadedUrl = apkUrl;
-                }
-
-                ApkDownloader.InstallStatus status = ApkDownloader.launchInstaller(
-                    getContext(),
-                    lastDownloadedApk
-                );
-
-                JSObject res = new JSObject();
-                res.put(
-                    "status",
-                    status == ApkDownloader.InstallStatus.NEEDS_INSTALL_PERMISSION
-                        ? "needs_install_permission"
-                        : "installer_launched"
-                );
-                call.resolve(res);
-            } catch (Exception e) {
-                lastDownloadedApk = null;
-                call.reject("Failed to download or install update: " + e.getMessage(), e);
             }
         });
     }

@@ -81,9 +81,7 @@ public final class UpdateNotifier {
         );
 
         String title = "FinPlan v" + info.latestVersion + " available";
-        String body = info.apkUrl.isEmpty()
-            ? "Tap to view the new release on GitHub."
-            : "Tap to download and install the new version.";
+        String body = "Tap to download the new version.";
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(
             context,
