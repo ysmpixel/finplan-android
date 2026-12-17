@@ -1,6 +1,6 @@
 # Handoff
 
-**Current status & active branch:** `main`. The GitHub Releases auto-update system is built and the pipeline verified end to end, but **`v1.2.0` and `v1.2.1` are unusable** — Play Protect hard-blocks installing them (see below). `READ_SMS` has been removed on `main` to fix this, but no release has been tagged from that fixed state yet. Do that next before anything else.
+**Current status & active branch:** `main`. The GitHub Releases auto-update system is built and the pipeline verified end to end, but **`v1.2.0` through `v1.2.2` are all unusable** — Play Protect hard-blocks installing them (see below). The native self-install flow has now been removed entirely on `main` (the app opens the browser instead), but no release has been tagged from that fixed state yet. Do that next before anything else, then actually verify it installs on a device.
 
 **Recently completed:**
 - Repo initialized in git for the first time, pushed to new public repo `ysmpixel/finplan-android`.
@@ -9,13 +9,13 @@
 - All four GitHub Actions secrets set (`ANDROID_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`).
 - Old update system (`/api/android-version`, the old `update-banner.tsx`) removed from the web app and replaced with one wired to the new native `AppUpdater` plugin.
 - Released `v1.2.0`/`v1.2.1` — pipeline mechanics verified end to end (signed build, publish, unauthenticated GitHub API fetch all work). Hit and resolved two signing issues along the way (keystore/properties password mismatch, then a mismatched `KEY_ALIAS` secret) — documented in README's gotchas.
-- **Found Google Play Protect hard-blocks installing the app** — `READ_SMS` + `REQUEST_INSTALL_PACKAGES` together trip its malware heuristic, no "install anyway" option. This is why the device testing below was stuck for a while on what looked like a Capacitor plugin-registration bug but wasn't — the device was silently still running an old build the whole time. Removed `READ_SMS` and unregistered `SmsReaderPlugin` (unfinished feature, not otherwise in use) to fix it.
+- **Found Google Play Protect hard-blocks installing the app.** This is why device testing was stuck for a while on what looked like a Capacitor plugin-registration bug but wasn't — the device was silently still running an old build the whole time, never the new one. First suspected `READ_SMS` + `REQUEST_INSTALL_PACKAGES` together; removed `READ_SMS` (v1.2.2) and it **still blocked** — `REQUEST_INSTALL_PACKAGES` alone is apparently enough on this app/device. Removed the native self-install flow entirely (`ApkDownloader.java` deleted, `AppUpdaterPlugin.downloadAndInstall` removed, permission dropped); the app now opens the browser for the download instead, same as the original pre-GitHub-Releases system (which was never flagged).
 
 **In progress / next steps:**
-- Tag and push a new release (e.g. `v1.2.2`) from the current `main` (post-`READ_SMS`-removal), then actually confirm it installs on a real device without a Play Protect block.
-- Once installed, verify the real update experience with a subsequent release: native notification, in-app banner, download/install, login/data surviving the update.
-- Test the failure paths: no network, a release with no APK asset, installs-not-allowed (Settings → "Allow from this source").
-- If SMS reading is ever revisited, expect to hit the Play Protect block again — there may be no clean way around it for a sideloaded (non-Play-Store) APK.
+- Tag and push a new release (e.g. `v1.2.3`) from the current `main`, then actually confirm it installs on a real device without a Play Protect block — this is unverified; the fix is reasoned from the evidence so far, not yet proven.
+- Once installed, verify the real update experience with a subsequent release: native notification appears, in-app banner shows, tapping "Download update" opens the browser to the right URL, and the manually-installed update preserves login/data.
+- Test the failure paths: no network, a release with no APK asset.
+- If SMS reading or any other sensitive permission is ever revisited, expect to risk the Play Protect block again — a sideloaded (non-Play-Store) APK may have no clean way around it; a Play Store listing or a Google false-positive appeal may be the only real options.
 
 **Known issues / blockers:** none currently. Gradle cannot be run from a sandboxed AI-agent shell in this environment (`Unable to establish loopback connection`, even with `--no-daemon`) — always run Gradle commands in a real terminal.
 
