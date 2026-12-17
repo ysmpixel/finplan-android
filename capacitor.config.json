@@ -1,0 +1,12 @@
+{
+  "appId": "com.ysmpixel.finplan",
+  "appName": "FinPlan",
+  "webDir": "www",
+  "server": {
+    "url": "https://perfinplan.netlify.app/mobile",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

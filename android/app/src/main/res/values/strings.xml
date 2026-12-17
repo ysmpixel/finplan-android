@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">FinPlan</string>
+    <string name="title_activity_main">FinPlan</string>
+    <string name="package_name">com.ysmpixel.finplan</string>
+    <string name="custom_url_scheme">com.ysmpixel.finplan</string>
+    <string name="github_repo">ysmpixel/finplan-android</string>
+    <string name="update_channel_id">app_updates</string>
+    <string name="update_channel_name">App Updates</string>
+</resources>
