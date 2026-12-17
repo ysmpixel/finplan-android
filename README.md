@@ -1,5 +1,5 @@
 # FinPlan Android
-**Type:** mobile app | **Status:** working debug build | **Last updated:** 2026-11-07
+**Type:** mobile app | **Status:** live, with a real signed release pipeline | **Last updated:** 2026-12-17
 
 ## What it does
 A real installable Android app for FinPlan (the personal finance dashboard at `01-web-apps\finplan`). It's a Capacitor-wrapped WebView pointed at `https://perfinplan.netlify.app/mobile` — a dedicated, restricted mobile screen in the same web app (not a separate codebase or backend), not the full desktop site. That screen shows only Cash on Hand and Monthly Budget vs Actual, plus a form to add a cash transaction (Spent or Received) — no access to the rest of the app (Transactions, Accounts, Admin, etc.) from here.
@@ -10,33 +10,49 @@ A real installable Android app for FinPlan (the personal finance dashboard at `0
 - No local web assets are actually used at runtime — `capacitor.config.json`'s `server.url` makes the WebView load the live Netlify URL directly. `www/index.html` is a placeholder only (Capacitor's tooling requires the folder to exist).
 
 ## How to run
-1. Build the debug APK: `cd android && ./gradlew.bat assembleDebug` (set `JAVA_HOME` to the Android Studio JBR and `ANDROID_HOME` to the SDK path first).
-2. The APK lands at `android/app/build/outputs/apk/debug/app-debug.apk`.
-3. Install on a phone: enable "Install unknown apps" for whatever app you transfer it with, then open the APK file on the phone. Or install via `adb install app-debug.apk` with the phone connected and USB debugging on.
+1. Debug build: `cd android && ./gradlew.bat assembleDebug` (set `JAVA_HOME` to the Android Studio JBR and `ANDROID_HOME` to the SDK path first), or just run `.\build-apk.ps1` from the repo root — it does both, and builds a signed release if `android/keystore.properties` exists, debug otherwise.
+2. Debug APK lands at `android/app/build/outputs/apk/debug/app-debug.apk`; `build-apk.ps1` copies its output to `FinPlan.apk` in the repo root either way.
+3. Install on a phone: enable "Install unknown apps" for whatever app you transfer it with, then open the APK file on the phone. Or install via `adb install FinPlan.apk` with the phone connected and USB debugging on.
 4. Logging in, session persistence, and all data are identical to the web app — same login, same account, same transactions.
+
+## How to release
+1. Bump the version in your head (not in a file — the workflow derives it from the tag).
+2. Commit and push any pending changes to `main`.
+3. Tag it: `git tag v1.2.0 && git push origin v1.2.0` (bump the number as appropriate).
+4. Watch the build: `gh run watch --repo ysmpixel/finplan-android`.
+5. Confirm it published: `gh release view v1.2.0 --repo ysmpixel/finplan-android` — should show `FinPlan.apk` attached.
+6. Installed apps with an older version get a notification within 12 hours (or immediately on next app open) offering to download and install it in place.
 
 ## Project structure
 - `android/` — the generated native Android project (Gradle, manifest, resources). This is what actually builds.
+- `android/app/src/main/java/com/ysmpixel/finplan/updater/` — the auto-update system: checks GitHub Releases (`ysmpixel/finplan-android`), schedules a 12-hour background check via WorkManager, posts a native notification, downloads and installs the APK. The in-app banner/version-row UI for this lives in the **web app** instead (`01-web-apps\finplan\app\mobile\update-banner.tsx`), since this app has no local web UI of its own to put it in — see "Key decisions & gotchas".
 - `capacitor.config.json` — the one file that matters most: `server.url` points at the live site.
 - `www/` — unused placeholder, required by Capacitor's tooling.
 - `android/app/src/main/res/mipmap-*/ic_launcher*.png` — app icon, generated from the same FinPlan monogram design as the web app's favicon (dark teal badge, white "F"). Flat PNGs only — adaptive-icon XML was deliberately removed to avoid a shape/mask mismatch, since the flat icon already has its rounded-square shape baked in.
+- `.github/workflows/release.yml` — pushing a `v*` tag builds a signed release APK and publishes it as a GitHub Release with `FinPlan.apk` attached.
+- `build-apk.ps1` — local build script; signs the build if `android/keystore.properties` exists (gitignored, not present in a fresh checkout — see "Key decisions & gotchas").
 
 ## Current state
+- 2026-12-17 — Added a real GitHub Releases-based auto-update system (native WorkManager periodic check, notification, in-app download/install), replacing the old `/api/android-version`-based one. Initialized this repo in git for the first time (it was never version-controlled before) and pushed it as a new **public** repo, `ysmpixel/finplan-android` — public because the updater's GitHub API check can't embed a token. This repo has no business logic or secrets of its own (that stays private in `01-web-apps\finplan`), so making it public cost nothing. Release signing is set up and verified working (a real signed `FinPlan.apk` builds locally); GitHub Actions secrets are set. Not yet tested end-to-end as an actual tagged release — see Next steps.
 - Re-pointed 2026-11-07 at `/mobile` (a new dedicated screen built in the web app specifically for this app) instead of the site root, per the user's request for a focused cash-only mobile experience. Rebuilt successfully and delivered to the user.
 - Created 2026-11-04. Capacitor + Android project scaffolded, icon generated and installed, pointed at production (`perfinplan.netlify.app`).
-- First debug build succeeded (`android/app/build/outputs/apk/debug/app-debug.apk`, ~4 MB). Had to be run from a real PowerShell terminal — building it through an AI tool's sandboxed shell failed with a JDK Unix-domain-socket error (`Unable to establish loopback connection`) that doesn't occur in a normal terminal session.
+- First debug build succeeded (`android/app/build/outputs/apk/debug/app-debug.apk`, ~4 MB). Had to be run from a real PowerShell terminal — building it through an AI tool's sandboxed shell failed with a JDK Unix-domain-socket error (`Unable to establish loopback connection`) that doesn't occur in a normal terminal session; the same is true of every Gradle invocation, including unit tests, confirmed again 2026-12-17.
 
 ## Next steps
+- Tag and push the first real release (e.g. `v1.2.0`) to test the whole pipeline end to end: confirm the Actions build succeeds, the release publishes with `FinPlan.apk` attached, and an older installed copy actually gets notified and can update in place with its data intact. Not done yet — ask before doing this, it's outward-facing.
 - Confirm the debug APK installs and runs correctly on a real device, including login, session persistence across app restarts, and the Android back button behaving sensibly within the web app's own navigation.
-- Decide if this should ever go further (Play Store listing, release signing, push notifications) or stay a personal sideloaded APK.
 
 ## Key decisions & gotchas
 - This app has no offline mode and no local data of its own — it requires network access to `perfinplan.netlify.app` to do anything, exactly like opening that URL in a mobile browser. That's intentional: zero data-sync complexity, perfect parity with the web app, by construction.
 - If the web app's domain ever changes, update `server.url` in `capacitor.config.json` and rebuild.
 - A full native rewrite (separate Kotlin UI calling the same API) was considered and explicitly rejected in favor of this approach, given the web app's size (~15 screens/flows) — see chat history for that discussion.
 - Gradle builds must be run from a real terminal (PowerShell), not through an AI coding tool's sandboxed shell — see "Current state" above.
+- **The auto-updater's in-app UI lives in the web app, not here.** Because this app has no local web content (it's a remote WebView), the banner/version-row/"Check for updates" button that talks to the native `AppUpdater` Capacitor plugin is in `01-web-apps\finplan\app\mobile\update-banner.tsx`, not in this repo's (unused) `www/`. Changing that UI means editing the web app, not this one.
+- `android/keystore.properties` and `C:\Keys\finplan-release.jks` are **not in this repo** (gitignored) and won't exist on a fresh checkout — release builds silently fall back to an unsigned debug build without them. The signing key lives only on this machine (backed up separately) and as the base64-encoded `ANDROID_KEYSTORE_BASE64` GitHub secret; losing both means starting over with a new key, which breaks in-place updates for everyone already installed.
+- This repo is **public** (required for the update-check API call to work without embedding a token), but contains no business logic or secrets — just the Capacitor/Gradle wrapper shell, the SMS-reading plugin, and the updater. The real app logic stays private in `01-web-apps\finplan`.
 
 ## Changelog (newest first)
+- 2026-12-17 - Added a GitHub Releases-based auto-update system (adapted from Step Tracker's implementation): native WorkManager periodic check + notification + in-app download/install (`android/app/src/main/java/com/ysmpixel/finplan/updater/`), version/signing plumbing in `build.gradle`, `build-apk.ps1`, and `.github/workflows/release.yml`. Initialized git for this project for the first time and pushed it to a new public repo, `ysmpixel/finplan-android`. Generated the release signing key, verified a real signed build locally, and set the four GitHub Actions secrets. Replaced the old `/api/android-version`-based update banner in the web app with one that talks to the new native plugin.
 - 2026-11-07 - Re-pointed `server.url` at `https://perfinplan.netlify.app/mobile` (a new restricted mobile screen: Cash on Hand, Monthly Budget vs Actual, add-cash-transaction only) instead of the full site. Rebuilt and delivered to the user.
 - 2026-11-04 - First debug build succeeded (run manually in PowerShell after the sandboxed-shell build failed). APK delivered to the user.
 - 2026-11-04 - Created project: Capacitor + Android scaffold, FinPlan monogram icon, pointed at production.
