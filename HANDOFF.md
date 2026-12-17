@@ -1,6 +1,6 @@
 # Handoff
 
-**Current status & active branch:** `main`. The GitHub Releases auto-update system is built, locally verified (signed build succeeds, unit tests pass), and secrets are configured — but **no tagged release has been published yet**. Until one exists, `ReleaseChecker` will get a 404 from GitHub's "latest release" endpoint (handled gracefully — just no update ever shows).
+**Current status & active branch:** `main`. The GitHub Releases auto-update system is fully built and the pipeline is verified end to end — `v1.2.0` is published and publicly fetchable. Not yet verified: the actual device-side experience (notification, in-app banner, install, data surviving the update) — see next steps.
 
 **Recently completed:**
 - Repo initialized in git for the first time, pushed to new public repo `ysmpixel/finplan-android`.
@@ -8,10 +8,10 @@
 - Release signing configured and verified (real signed `FinPlan.apk` builds locally via `build-apk.ps1`).
 - All four GitHub Actions secrets set (`ANDROID_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`).
 - Old update system (`/api/android-version`, the old `update-banner.tsx`) removed from the web app and replaced with one wired to the new native `AppUpdater` plugin.
+- First real release, `v1.2.0`, tagged and published via the Actions workflow — `FinPlan.apk` attached, confirmed fetchable from the unauthenticated GitHub API exactly as `ReleaseChecker` calls it. Hit two signing issues along the way (both now resolved and documented in README's gotchas): a keystore/properties password mismatch, then a `KEY_ALIAS` GitHub secret that didn't match the keystore's actual alias.
 
 **In progress / next steps:**
-- Tag and push the first release (e.g. `v1.2.0`) to test the pipeline end to end — see README's "How to release". This is outward-facing (creates a public release); confirm before doing it.
-- After that release exists, verify on a real device: the update notification appears, the banner shows in-app, download/install works, and app data survives the update.
+- Install `v1.2.0` (or an older build) on a real device, then verify the actual update experience once a *newer* tag is released: the native notification appears (may take up to 12 hours on its own, or immediately on app foreground/open), the in-app banner shows, download/install works, and login/data survive the update.
 - Test the failure paths: no network, a release with no APK asset, installs-not-allowed (Settings → "Allow from this source").
 
 **Known issues / blockers:** none currently. Gradle cannot be run from a sandboxed AI-agent shell in this environment (`Unable to establish loopback connection`, even with `--no-daemon`) — always run Gradle commands in a real terminal.
